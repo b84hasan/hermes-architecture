@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hermes Architecture — Interactive Diagrams</title>
+    <script crossorigin src="https://unpkg.com/react@18.0.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.0.0/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #111118;
+            --bg-card: #1a1a24;
+            --text-primary: #e0e0e8;
+            --text-secondary: #8a8a9a;
+            --accent: #4f8ef7;
+            --accent-glow: rgba(79, 142, 247, 0.3);
+            --border: #2a2a3a;
+            --success: #4ade80;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --info: #60a5fa;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            padding: 40px 20px;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+        .nav-tab {
+            padding: 12px 28px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .nav-tab:hover {
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+        .nav-tab.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+        .section {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+        .section.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+        }
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .diagram-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 30px;
+            margin: 20px 0;
+            position: relative;
+            overflow: hidden;
+        }
+        .diagram-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent), #a855f7);
+        }
+        .grid-layout {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .node {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+            position: relative;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .node:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+        .node-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .node-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        .flow-arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent);
+            font-size: 24px;
+            margin: 10px 0;
+        }
+        .flow-row {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        .badge-info { background: rgba(96, 165, 250, 0.2); color: var(--info); }
+        .badge-success { background: rgba(74, 222, 128, 0.2); color: var(--success); }
+        .badge-warning { background: rgba(251, 191, 36, 0.2); color: var(--warning); }
+        .badge-danger { background: rgba(248, 113, 113, 0.2); color: var(--danger); }
+        .tree {
+            padding-left: 20px;
+            border-left: 2px solid var(--border);
+        }
+        .tree-item {
+            padding: 8px 0;
+            padding-left: 20px;
+            position: relative;
+        }
+        .tree-item::before {
+            content: '';
+            position: absolute;
+            left: -2px;
+            top: 16px;
+            width: 16px;
+            height: 2px;
+            background: var(--border);
+        }
+        .tree-item.file::before { background: var(--accent); }
+        .tree-item.dir::before { background: var(--success); }
+        .tree-item.dir { font-weight: 600; }
+        .tooltip {
+            position: relative;
+        }
+        .tooltip:hover::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .interactive-demo {
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            margin: 5px;
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+        .btn-primary:hover {
+            opacity: 0.9;
+            transform: scale(1.05);
+        }
+        .btn-secondary {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover {
+            border-color: var(--accent);
+        }
+        .session-timeline {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            margin: 20px 0;
+            position: relative;
+        }
+        .session-timeline::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            right: 20px;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent), #a855f7);
+            z-index: 0;
+        }
+        .timeline-dot {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 2px solid var(--accent);
+            z-index: 1;
+            position: relative;
+        }
+        .timeline-dot.active {
+            background: var(--accent);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+        .agent-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .agent-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .agent-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-4px);
+        }
+        .agent-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent), #a855f7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 15px;
+            font-size: 24px;
+        }
+        .footer {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--border);
+            margin-top: 60px;
+        }
+        .highlight-box {
+            background: rgba(79, 142, 247, 0.1);
+            border-left: 3px solid var(--accent);
+            padding: 16px 20px;
+            border-radius: 0 8px 8px 0;
+            margin: 16px 0;
+        }
+        code {
+            background: var(--bg-secondary);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.9em;
+        }
+        .pre-code {
+            background: var(--bg-secondary);
+            padding: 16px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Icon components using SVG
+        const Icons = {
+            MessageSquare: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+            Users: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+            Folder: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>,
+            Layers: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>,
+            Cpu: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 15h3"/><path d="M1 9h3"/><path d="M1 15h3"/></svg>,
+            GitBranch: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><line x1="18" y1="9" x2="18" y2="15"/></svg>,
+            Database: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>,
+            Shield: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+            Zap: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>,
+            Box: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
+        };
+
+        function Header() {
+            return (
+                <div className="header">
+                    <h1>🏇 Hermes Architecture</h1>
+                    <p>Explore how Hermes manages sessions, coordinates multi-agents, and structures your workspace into powerful applications.</p>
+                </div>
+            );
+        }
+
+        // Sales Module
+        function SessionsSection() {
+            const [activeStep, setActiveStep] = useState(0);
+            const steps = [
+                "User initiates conversation via CLI, gateway, or message",
+                "Hermes creates a new session with unique ID and timestamp",
+                "System prompt is built with tools, skills, and personality",
+                "Conversation loop begins: user message → LLM → response/tool call → result",
+                "Session state is persisted to SQLite database (~/.hermes/sessions/)",
+                "Context compression triggers automatically near token limits",
+                "User can /resume sessions, /branch for forks, or start /new"
+            ];
+
+            const stepDetails = [
+                {
+                    title: "Initiation",
+                    description: "The user starts a conversation. This could be through the CLI (hermes chat), a messaging platform (Discord, Telegram, Slack), or an API call.",
+                    code: `hermes chat -q "Hello"`
+                },
+                {
+                    title: "Session Creation",
+                    description: "A unique session is created with an ID, timestamp, and initial state. The session tracks all messages, tool calls, and state changes.",
+                    code: `Session(id="2025-01-20_16-45-12_abc123")\nstart_time: 1674234312000\nstatus: "active"\nmessage_count: 0`
+                },
+                {
+                    title: "System Prompt Build",
+                    description: "The system prompt is constructed with: available tools, loaded skills, personality settings, and user's persistent memory.",
+                    code: `System Prompt:\n- Tools: terminal, file, web, browser\n- Skills: hermes-agent, python\n- Personality: default\n- Memory: User prefers [persisted info]`
+                },
+                {
+                    title: "Conversation Loop",
+                    description: "The core loop: user sends message → LLM processes → output could be text or tool calls → tool results appended → loop continues.",
+                    code: `while turns < max_turns:\n    response = llm.chat(messages)\n    if response.has_tool_calls:\n        results = execute_tools(response.tools)\n        messages.extend(results)\n    else:\n        return response.text`
+                },
+                {
+                    title: "Persistence",
+                    description: "Every message and tool interaction is saved to SQLite, enabling session resume, history search, and analytics.",
+                    code: `~/.hermes/sessions/\n  ├── session_abc123.jsonl   # transcript\n  ├── session_abc123.db      # state\n  ├── memory.json            # cross-session\n  └── skills.json            # active skills`
+                },
+                {
+                    title: "Compression",
+                    description: "When the context window fills up, older messages are summarized and compressed to make room for new ones.",
+                    code: `if current_tokens > threshold (0.5):\n    old_messages = get_oldest_messages()\n    summary = llm.summarize(old_messages)\n    replace_with_summary(summary)`
+                },
+                {
+                    title: "Lifecycle Management",
+                    description: "Users can resume previous sessions, create branches (forks), or start fresh. Sessions can be named for easy retrieval.",
+                    code: `/resume "Project Alpha"\n/branch "Experiment B"\n/new\n\nsessions list\n# Shows all sessions with last activity`
+                }
+            ];
+
+            return (
+                <div className="section active">
+                    <div className="card">
+                        <div className="card-title">
+                            <span style={{color: 'var(--accent)'}}><Icons.MessageSquare /></span>
+                            Session Lifecycle
+                        </div>
+                        <p style={{color: 'var(--text-secondary)', marginBottom: '20px'}}>
+                            A session is Hermes' core unit of work. It maintains context, history, and state for a single conversation thread.
+                        </p>
+                    </div>
+
+                    <div className="diagram-container">
+                        <h3 style={{marginBottom: '20px'}}>Session State Machine</h3>
+                        <div className="session-timeline">
+                            {['Init', 'Create', 'Build', 'Loop', 'Persist', 'Compress', 'Manage'].map((label, i) => (
+                                <div key={i} className="tooltip" style={{zIndex: 10}}>
+                                    <div 
+                                        className={`timeline-dot ${activeStep === i ? 'active' : ''}`}
+                                        onClick={() => setActiveStep(i)}
+                                    />
+                                    <div style={{textAlign: 'center', marginTop: '8px', fontSize: '0.8rem', color: 'var(--text-secondary)'}}>
+                                        {label}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="card" style={{marginTop: '20px'}}>
+                            <div className="card-title">{stepDetails[activeStep].title}</div>
+                            <p style={{color: 'var(--text-secondary)', marginBottom: '15px'}}>
+                                {stepDetails[activeStep].description}
+                            </p>
+                            <div className="pre-code">
+                                {stepDetails[activeStep].code}
+                            </div>
+                        </div>
+                        <div style={{textAlign: 'center', marginTop: '15px'}}>
+                            <button className="btn btn-primary" onClick={() => setActiveStep((prev) => (prev + 1) % steps.length)}>
+                                Next Step
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="grid-layout">
+                        <div className="card">
+                            <div className="card-title">
+                                <span style={{color: 'var(--success)'}}><Icons.Database /></span>
+                                Storage Backend
+                            </div>
+                            <p style={{color: 'var(--text-secondary)', fontSize: '0.9rem'}}>
+                                Sessions are stored in SQLite by default, with JSONL files for transcript Append-Only-Logging.
+                            </p>
+                            <div className="highlight-box" style={{marginTop: '15px'}}>
+                                <strong>Path:</strong> <code>~/.hermes/sessions/</code><br/>
+                                <strong>Format:</strong> SQLite + JSONL<br/>
+                                <strong>Retention:</strong> Configurable via <code>hermes sessions prune</code>
+                            </div>
+                        </div>
+
+                        <div className="card">
+                            <div className="card-title">
+                                <span style={{color: 'var(--warning)'}}><Icons.Zap /></span>
+                                Context Management
+                            </div>
+                            <p style={{color: 'var(--text-secondary)', fontSize: '0.9rem'}}>
+                                Context compression automatically summarizes older messages when approaching the token limit.
+                            </p>
+                            <div className="highlight-box" style={{marginTop: '15px'}}>
+                                <strong>Threshold:</strong> 50% of context window<br/>
+                                <strong>Strategy:</strong> Summarize & replace<br/>
+                                <strong>Trigger:</strong> Automatic per-turn checking
+                            </div>
+                        </div>
+
+                        <div className="card">
+                            <div className="card-title">
+                                <span style={{color: 'var(--info)'}}><Icons.GitBranch /></span>
+                                Session Operations
+                            </div>
+                            <p style={{color: 'var(--text-secondary)', fontSize: '0.9rem'}}>
+                                Rich set of session management commands for power users.
+                            </p>
+                            <div style={{marginTop: '15px'}}>
+                                <span className="badge badge-info">/new</span>{' '}
+                                <span className="badge badge-success">/resume</span>{' '}
+                                <span className="badge badge-warning">/branch</span>{' '}
+                                <span className="badge badge-danger">/undo</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Partners Module
+        function MultiAgentSection() {
+            const [selectedAgent, setSelectedAgent] = useState('orchestrator');
+            
+            const agents = {
+                orchestrator: {
+                    name: "Orchestrator Agent",
+                    role: "Coordinates multiple sub-agents",
+                    description: "The Orchestrator is the parent process that spawns and manages child agents. It assigns tasks, monitors progress, and consolidates results.",
+                    capabilities: ["Spawns sub-agents via delegate_task", "Manages task queues with Kanban", "Consolidates results from children"]
+                },
+                subagent: {
+                    name: "Subagent (Leaf)",
+                    role: "Executes specific tasks in isolation",
+                    description: "Subagents are spawned with delegate_task for parallel work. They have isolated context and tool access but can still use all available tools.",
+                    capabilities: ["Isolated context and tools", "Parallel execution", "Can run up to 50 iterations", "Reports back to orchestrator"]
+                },
+                coordinator: {
+                    name: "Master-Worker Coordinator",
+                    role: "Distributes work across workers",
+                    description: "In a multi-agent setup, the coordinator splits a large task into sub-tasks, delegates to specialist workers, and assembles the final output.",
+                    capabilities: ["Task decomposition", "Worker assignment", "Result aggregation", "Quality validation"]
+                }
+            };
+
+            return (
+                <div className="section">
+                    <div className="card">
+                        <div className="card-title">
+                            <span style={{color: 'var(--accent)'}}><Icons.Users /></span>
+                            Multi-Agent Architecture
+                        </div>
+                        <p style={{color: 'var(--text-secondary)', marginBottom: '20px'}}>
+                            Hermes supports multi-agent workflows through delegation, enabling parallel processing, specialist agents, and complex task orchestration.
+                        </p>
+                    </div>
+
+                    <div className="diagram-container">
+                        <h3 style={{marginBottom: '20px'}}>Agent Interaction Model</h3>
+                        <div className="flow-row" style={{marginBottom: '20px'}}>
+                            <div className="node" style={{borderColor: 'var(--accent)', minWidth: '200px'}}>
+                                <div className="node-header">
+                                    <div className="node-icon" style={{background: 'var(--accent)', color: 'white'}}>🧠</div>
+                                    <div>Main Hermes</div>
+                                </div>
+                                <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)'}}>User-facing agent</p>
+                            </div>
+                            <div style={{fontSize: '2rem', color: 'var(--accent)'}}>→</div>
+                            <div className="node" style={{borderColor: 'var(--warning)', minWidth: '200px'}}>
+                                <div className="node-header">
+                                    <div className="node-icon" style={{background: 'var(--warning)', color: 'black'}}>🎭</div>
+                                    <div>Orchestrator</div>
+                                </div>
+                                <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)'}}>Splits & delegates work</p>
+                            </div>
+                            <div style={{fontSize: '2rem', color: 'var(--accent)'}}>→</div>
+                            <div className="node" style={{borderColor: 'var(--success)', minWidth: '200px'}}>
+                                <div className="node-header">
+                                    <div className="node-icon" style={{background: 'var(--success)', color: 'white'}}>⚡</div>
+                                    <div>Worker Agents</div>
+                                </div>
+                                <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)'}}>Parallel execution</p>
+                            </div>
+                        </div>
+
+                        <div className="flow-row">
+                            <div style={{textAlign: 'center', padding: '10px'}}>
+                                <div style={{fontSize: '1.5rem', marginBottom: '5px'}}>↻</div>
+                                <span className="badge badge-info">delegate_task</span>
+                            </div>
+                            <div style={{textAlign: 'center', padding: '10px'}}>
+                                <div style={{fontSize: '1.5rem', marginBottom: '5px'}}>↻</div>
+                                <span className="badge badge-success">Parallel Run</span>
+                            </div>
+                            <div style={{textAlign: 'center', padding: '10px'}}>
+                                <div style={{fontSize: '1.5rem', marginBottom: '5px'}}>📊</div>
+                                <span className="badge badge-warning">Consolidate</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="agent-grid">
+                        {Object.entries(agents).map(([key, agent]) => (
+                            <div 
+                                key={key} 
+                                className={`agent-card ${selectedAgent === key ? 'active' : ''}`}
+                                onClick={() => setSelectedAgent(key)}
+                                style={selectedAgent === key ? {borderColor: 'var(--accent)', boxShadow: '0 0 20px var(--accent-glow)'} : {}}
+                            >
+                                <div className="agent-avatar">
+                                    {key === 'orchestrator' ? '🧑‍💼' : key === 'subagent' ? '👷' : '🎛️'}
+                                </div>
+                                <h4 style={{marginBottom: '8px'}}>{agent.name}</h4>
+                                <p style={{color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '12px'}}>
+                                    {agent.role}
+                                </p>
+                                {selectedAgent === key && (
+                                    <div style={{textAlign: 'left', marginTop: '10px'}}>
+                                        <p style={{fontSize: '0.85rem', marginBottom: '10px'}}>{agent.description}</p>
+                                        <ul style={{fontSize: '0.85rem', paddingLeft: '20px', color: 'var(--text-secondary)'}}>
+                                            {agent.capabilities.map((cap, i) => (
+                                                <li key={i} style={{marginBottom: '5px'}}>{cap}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="card" style={{marginTop: '20px'}}>
+                        <div className="card-title">
+                            <span style={{color: 'var(--accent)'}}><Icons.Zap /></span>
+                            Execution Flow Example
+                        </div>
+                        <div className="pre-code">
+{`# Main agent delegates parallel research tasks
+research_tasks = [
+    {"goal": "Research solar panel efficiency trends 2020-2025"},
+    {"goal": "Research battery storage technology advances"},
+    {"goal": "Research government renewable energy policies"}
+]
+
+# Execute in parallel (up to 3 concurrent)
+results = delegate_task(tasks=research_tasks)
+
+# Main agent synthesizes results
+final_report = synthesize(results)  # Creates comprehensive report`}
+                        </div>
+                    </div>
+
+                    <div className="grid-layout" style={{marginTop: '20px'}}>
+                        <div className="card">
+                            <div className="card-title">Delegation Limits</div>
+                            <div className="highlight-box">
+                                <strong>Max Concurrent:</strong> 3 children (configurable)<br/>
+                                <strong>Max Depth:</strong> 2 levels of nesting<br/>
+                                <strong>Max Iterations:</strong> 50 per agent
+                            </div>
+                        </div>
+                        <div className="card">
+                            <div className="card-title">Tool Access</div>
+                            <div className="highlight-box">
+                                <strong>Subagents get:</strong> All parent tools<br/>
+                                <strong>Isolation:</strong> Separate terminal sessions<br/>
+                                <strong>Shared:</strong> Filesystem, memory access
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Products Module
+        function DirectorySection() {
+            const [expandedDir, setExpandedDir] = useState('root');
+
+            const dirStructure = {
+                root: {
+                    name: "~/.hermes/",
+                    description: "Root directory for all Hermes data",
+                    children: ['config', 'env', 'skills', 'sessions', 'logs', 'profiles', 'hermes-agent']
+                },
+                config: {
+                    name: "config.yaml", 
+                    description: "Main configuration file",
+                    content: "model, provider, toolsets, memory, display settings"
+                },
+                env: {
+                    name: ".env",
+                    description: "API keys and secrets",
+                    content: "OPENROUTER_API_KEY, ANTHROPIC_API_KEY, etc."
+                },
+                skills: {
+                    name: "skills/",
+                    description: "Installed skill packages",
+                    children: []
+                },
+                sessions: {
+                    name: "sessions/",
+                    description: "Conversation history and state",
+                    content: "SQLite database + JSONL transcripts"
+                },
+                logs: {
+                    name: "logs/",
+                    description: "Application logs",
+                    content: "gateway.log, error.log, debug.log"
+                },
+                profiles: {
+                    name: "profiles/",
+                    description: "Named profile configurations",
+                    content: "work/, personal/, project-x/"
+                },
+                'hermes-agent': {
+                    name: "hermes-agent/",
+                    description: "Source code (if git-installed)",
+                    content: "run_agent.py, toolsets.py, cli.py, ..."
+                }
+            };
+
+            return (
+                <div className="section">
+                    <div className="card">
+                        <div className="card-title">
+                            <span style={{color: 'var(--accent)'}}><Icons.Folder /></span>
+                            Application Directory Structure
+                        </div>
+                        <p style={{color: 'var(--text-secondary)', marginBottom: '20px'}}>
+                            Hermes uses your home directory as its workspace. Understanding this structure is key to customizing and extending your agent.
+                        </p>
+                    </div>
+
+                    <div className="diagram-container">
+                        <h3 style={{marginBottom: '20px'}}>Directory Tree</h3>
+                        <div style={{fontFamily: 'monospace', fontSize: '0.9rem'}}>
+                            <div className="tree-item dir" style={{fontWeight: 'bold', color: 'var(--accent)'}}>
+                                ~/.hermes/
+                            </div>
+                            {Object.entries(dirStructure).map(([key, item]) => (
+                                <div key={key} className="tree-item">
+                                    {key === 'root' ? null : (
+                                        <div 
+                                            onClick={() => setExpandedDir(expandedDir === key ? null : key)}
+                                            style={{cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px'}}
+                                        >
+                                            <span>{item.name}</span>
+                                            {expandedDir === key && (
+                                                <span style={{fontSize: '0.8rem', color: 'var(--text-secondary)'}}>
+                                                    — {item.description}
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
+                                    {expandedDir === key && (
+                                        <div style={{paddingLeft: '20px', marginTop: '8px', color: 'var(--text-secondary)', fontSize: '0.85rem'}}>
+                                            {item.content && <div>{item.content}</div>}
+                                            {item.children && item.children.map(child => (
+                                                <div key={child} className="tree-item" style={{color: 'var(--text-secondary)'}}>
+                                                    {dirStructure[child]?.name || child}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                        <div style={{marginTop: '20px', textAlign: 'center'}}>
+                            <span style={{color: 'var(--text-secondary)', fontSize: '0.85rem'}}>Click any directory to expand</span>
+                        </div>
+                    </div>
+
+                    <div className="grid-layout">
+                        <div className="card">
+                            <div className="card-title">
+                                <span style={{color: 'var(--info)'}}><Icons.Layers /></span>
+                                Application Building Blocks
+                            </div>
+                            <p style={{color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '15px'}}>
+                                Your Hermes directory is a living application. Here is how components work together:
+                            </p>
+                            
+                            <div style={{marginBottom: '15px'}}>
+                                <div style={{fontWeight: '600', marginBottom: '5px'}}>1. Configuration Layer</div>
+                                <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)'}}>
+                                    <code>config.yaml</code> defines models, providers, tools, and behavior. Profiles enable multiple isolated setups.
+                                </p>
+                            </div>
+                            
+                            <div style={{marginBottom: '15px'}}>
+                                <div style={{fontWeight: '600', marginBottom: '5px'}}>2. Tool & Skill Layer</div>
+                                <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)'}}>
+                                    Skills in <code>skills/</code> extend capabilities dynamically. Each skill is a self-contained module with metadata.
+                                </p>
+                            </div>
+                            
+                            <div style={{marginBottom: '15px'}}>
+                                <div style={{fontWeight: '600', marginBottom: '5px'}}>3. Data Layer</div>
+                                <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)'}}>
+                                    Sessions and memory persist in <code>sessions/</code> and <code>memory/</code>, enabling stateful, long-term relationships.
+                                </p>
+                            </div>
+                            
+                            <div>
+                                <div style={{fontWeight: '600', marginBottom: '5px'}}>4. Extension Layer</div>
+                                <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)'}}>
+                                    Plugins, webhooks, and custom tools can be added to extend functionality without modifying core code.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="card">
+                            <div className="card-title">
+                                <span style={{color: 'var(--success)'}}><Icons.Box /></span>
+                                Creating an Application
+                            </div>
+                            <p style={{color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '15px'}}>
+                                To turn your Hermes setup into a focused application:
+                            </p>
+                            
+                            <div className="highlight-box" style={{marginBottom: '12px'}}>
+                                <strong>Step 1:</strong> Create a profile for your app<br/>
+                                <code style={{fontSize: '0.85rem'}}>hermes profile create myapp</code>
+                            </div>
+                            
+                            <div className="highlight-box" style={{marginBottom: '12px'}}>
+                                <strong>Step 2:</strong> Install relevant skills<br/>
+                                <code style={{fontSize: '0.85rem'}}>hermes skills install XYZ-SKILL</code>
+                            </div>
+                            
+                            <div className="highlight-box" style={{marginBottom: '12px'}}>
+                                <strong>Step 3:</strong> Configure tools and model<br/>
+                                <code style={{fontSize: '0.85rem'}}>hermes setup</code>
+                            </div>
+                            
+                            <div className="highlight-box" style={{marginBottom: '12px'}}>
+                                <strong>Step 4:</strong> Set up gateway for your platform<br/>
+                                <code style={{fontSize: '0.85rem'}}>hermes gateway setup</code>
+                            </div>
+                            
+                            <div className="highlight-box">
+                                <strong>Step 5:</strong> Train/prompt skills for your domain<br/>
+                                <code style={{fontSize: '0.85rem'}}>/skill myapp-kb + /save</code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="card" style={{marginTop: '20px'}}>
+                        <div className="card-title">
+                            <span style={{color: 'var(--warning)'}}><Icons.Zap /></span>
+                            Example: Data Analysis Application
+                        </div>
+                        <p style={{color: 'var(--text-secondary)', marginBottom: '15px'}}>
+                            Here is how you would structure a dedicated data analysis application using your Hermes directory:
+                        </p>
+                        <div className="pre-code">
+{`# Profile-specific config
+~/.hermes/profiles/data-analysis/config.yaml
+  model: anthropic/claude-sonnet-4
+  toolsets: [file, code_execution, web, browser]
+  skills: [jupyter-live-kernel, data-science]
+
+# Custom knowledge base
+~/.hermes/profiles/data-analysis/skills/datasets/
+  - load-sales-data.md
+  - generate-report.md
+  - visualize-trends.md
+
+# Working directory
+~/data-projects/
+  - raw-data/
+  - processed/
+  - notebooks/
+  - reports/
+
+# Launch with profile
+$ hermes --profile data-analysis
+
+[Hermes] Ready to analyze data! What would you like to explore?`}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('sessions');
+
+            const tabs = [
+                { id: 'sessions', label: 'Sessions', icon: <Icons.MessageSquare/> },
+                { id: 'multiagent', label: 'Multi-Agent', icon: <Icons.Users/> },
+                { id: 'directory', label: 'Directory & Apps', icon: <Icons.Folder/> },
+            ];
+
+            return (
+                <div className="app-container">
+                    <Header />
+                    
+                    <div className="nav-tabs">
+                        {tabs.map(tab => (
+                            <button
+                                key={tab.id}
+                                className={`nav-tab ${activeTab === tab.id ? 'active' : ''}`}
+                                onClick={() => setActiveTab(tab.id)}
+                            >
+                                {tab.icon}
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {activeTab === 'sessions' && <SessionsSection />}
+                    {activeTab === 'multiagent' && <MultiAgentSection />}
+                    {activeTab === 'directory' && <DirectorySection />}
+
+                    <div className="footer">
+                        <p>Built with React &amp; love for the Hermes community</p>
+                        <p style={{fontSize: '0.85rem', marginTop: '10px'}}>
+                            Session data, agent orchestration, and application structure in one interactive view
+                        </p>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
